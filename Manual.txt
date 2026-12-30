@@ -1,0 +1,103 @@
+﻿FlatOut 2 Controller  –  use a controller in the menus of FlatOut 2
+===================================================================
+
+Purpose
+-------
+The menus of FlatOut 2 cannot be used with a controller. This program starts the game,
+translates controller buttons into key presses and exits together with the game.
+
+First start
+-----------
+1. Start "FlatOut 2 Controller.exe". The settings open the first time.
+2. Under Game, choose the file FlatOut2.exe if it is not already filled in.
+3. Press buttons on the controller: the assigned button is highlighted.
+   To change one, click "Change" and press the button you want.
+4. Click "Save and play".
+From then on, the program starts the game directly.
+"Save" only saves and does not start the game.
+
+Opening the settings again
+--------------------------
+- before the game: hold CTRL while starting, or start with the parameter /setup
+- while the game is running: click the icon next to the clock
+
+Default buttons
+---------------
+                    Xbox      other controllers (PlayStation order)
+Confirm (Enter)     A         Cross    (button 2)
+Back (Esc)          B         Circle   (button 3)
+Delete (Del)        Y         Triangle (button 4)
+Pause (Esc)         Menu      Options  (button 10)
+Throttle            RT        R2       (button 8)
+Brake               LT        L2       (button 7)
+The D-pad and, if enabled, the left stick move the menu selection.
+"Default" restores these buttons for the connected controller.
+The settings show the symbols of the detected controller: Xbox, PlayStation 4 and 5,
+Nintendo Switch Pro, Logitech RumblePad 2 and Dual Action (numbers), and Logitech F310,
+F510 and F710 (letters). Unknown controllers are shown in
+"PlayStation style" because most of them use this order. If one differs, what counts is
+the button you press after "Change".
+Nintendo: "Default" assigns A to Confirm, B to Back and X to Delete.
+
+Only Pause while driving
+------------------------
+As soon as you press throttle or brake, only the Pause button works. This way no button
+triggers Enter or Esc by accident while driving. The menu buttons work again 3 seconds
+after the last throttle or brake, or after Pause. Throttle and brake are only
+detected; driving works as set up in the game.
+Do not put throttle or brake on Back or Pause: that opens the pause menu in the middle of
+a race. Delete also needs a button of its own. Sharing the button with Confirm works, for
+example for throttle. The program then cannot tell from this button that you are driving,
+only from the other one.
+
+Question about the game file
+----------------------------
+The first time you save, and whenever you choose another game file, you confirm that file.
+If its content changes later, for example because of a patch, the program asks once before
+starting it. Saving other settings does not change this.
+The game must be on a local drive. The program does not accept network drives or network
+paths.
+
+If something does not work
+--------------------------
+- Keys are only sent while FlatOut 2 is in the foreground and runs from the game file set
+  in the settings.
+- If FlatOut 2 runs as administrator, Windows does not accept keys from this program.
+  In that case, turn off "Run this program as an administrator" in the properties of
+  FlatOut2.exe under Compatibility.
+- Close other programs that translate the controller into keys first, including the old
+  "FlatOut 2 Menu Controller Mod".
+- For controllers that are not recognized as Xbox controllers, throttle and brake must
+  be buttons. Axes and sticks are not detected for this.
+- Errors are listed in %APPDATA%\FlatOut 2 Controller\Fehler.log.
+
+Updates
+-------
+About 15 seconds after each start, the program quietly checks GitHub for a new version.
+Nothing is shown or installed while you are playing.
+- After the game it asks once per version whether to update.
+- "Update automatically" installs after the game without asking.
+- You can also update from the tray menu, the About window and the settings.
+The game does not start by itself afterwards, and your settings are kept.
+Updates are signed: they are only installed if the signature comes from the publisher and
+the checksum (SHA-256) matches. If anything fails, the current version stays.
+Both options can be changed in the settings under Updates.
+
+Language
+--------
+German or English, automatically by Windows or fixed under General.
+
+What is saved
+-------------
+%APPDATA%\FlatOut 2 Controller\Einstellungen.ini
+If the file is not readable, the program asks and never overwrites it on its own.
+
+Building it yourself
+--------------------
+Double-click Erstellen.bat. At the end there are two choices:
+  1  Test build only (automatically after 10 seconds)
+  2  Release: create and sign the package, then screenshots and tests in the test VM
+Every build raises the version and backs up the project to the folder Backup.
+
+Author: Günther Schoder · www.westmc002.de
+Not affiliated with the makers of FlatOut 2.

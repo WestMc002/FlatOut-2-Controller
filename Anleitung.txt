@@ -1,0 +1,104 @@
+﻿FlatOut 2 Controller  –  Menüs von FlatOut 2 mit dem Controller bedienen
+========================================================================
+
+Wozu
+----
+FlatOut 2 lässt sich in den Menüs nicht mit dem Controller bedienen. Dieses Programm
+startet das Spiel, übersetzt die Knöpfe des Controllers in Tasten und beendet sich
+mit dem Spiel.
+
+Erster Start
+------------
+1. "FlatOut 2 Controller.exe" starten. Beim ersten Mal öffnen sich die Einstellungen.
+2. Unter Spiel die Datei FlatOut2.exe auswählen, falls sie nicht schon eingetragen ist.
+3. Knöpfe am Controller drücken: Der belegte Knopf wird farbig hervorgehoben.
+   Passt etwas nicht, auf "Ändern" klicken und den gewünschten Knopf drücken.
+4. "Speichern und spielen" anklicken.
+Ab dann startet das Programm direkt das Spiel.
+"Speichern" speichert nur, das Spiel startet dabei nicht.
+
+Einstellungen wieder öffnen
+---------------------------
+- vor dem Spiel: beim Start STRG gedrückt halten oder mit dem Parameter /einrichten starten
+- bei laufendem Spiel: auf das Symbol neben der Uhr klicken
+
+Belegung ab Werk
+----------------
+                    Xbox      andere Controller (Reihenfolge wie PlayStation)
+Bestätigen (Enter)  A         Kreuz    (Knopf 2)
+Zurück (Esc)        B         Kreis    (Knopf 3)
+Löschen (Entf)      Y         Dreieck  (Knopf 4)
+Pause (Esc)         Menü      Options  (Knopf 10)
+Gas                 RT        R2       (Knopf 8)
+Bremse              LT        L2       (Knopf 7)
+Das Steuerkreuz und auf Wunsch der linke Stick bewegen die Auswahl im Menü.
+"Standard" stellt diese Belegung für den angeschlossenen Controller wieder her.
+Die Einstellungen zeigen die Symbole des erkannten Controllers: Xbox, PlayStation 4 und 5,
+Nintendo Switch Pro, Logitech RumblePad 2 und Dual Action (Nummern) sowie Logitech F310,
+F510 und F710 (Buchstaben). Unbekannte Controller zeigt das
+Programm "wie PlayStation" an, weil die meisten diese Reihenfolge benutzen. Weicht einer
+davon ab, zählt der Knopf, den du nach "Ändern" drückst.
+Nintendo: "Standard" belegt Bestätigen mit A, Zurück mit B und Löschen mit X.
+
+Beim Fahren nur Pause
+---------------------
+Sobald du Gas oder Bremse drückst, wirkt nur noch der Pause-Knopf. So löst beim Fahren
+kein Knopf versehentlich Enter oder Esc aus. 3 Sekunden nach dem letzten Gasgeben oder
+Bremsen oder nach Pause gelten die Menüknöpfe wieder. Gas und Bremse werden
+nur erkannt; gefahren wird wie im Spiel eingestellt.
+Gas und Bremse nicht auf Zurück oder Pause legen: Das öffnet mitten im Rennen das
+Pausemenü. Auch Löschen braucht einen eigenen Knopf. Derselbe Knopf wie bei Bestätigen
+geht, zum Beispiel für Gas. An diesem Knopf erkennt das Programm aber nicht, dass du
+fährst, sondern nur am anderen.
+
+Rückfrage zur Spieldatei
+------------------------
+Beim ersten Speichern und wenn du eine andere Spieldatei auswählst, bestätigst du diese
+Datei. Ändert sich danach ihr Inhalt, etwa durch einen Patch, fragt das Programm einmal
+nach, bevor es sie startet. Andere Einstellungen zu speichern ändert daran nichts.
+Das Spiel muss auf einem lokalen Laufwerk liegen. Netzlaufwerke und Netzwerkpfade nimmt das
+Programm nicht an.
+
+Wenn etwas nicht klappt
+-----------------------
+- Tasten werden nur gesendet, wenn FlatOut 2 im Vordergrund ist und aus der eingestellten
+  Spieldatei läuft.
+- Läuft FlatOut 2 als Administrator, nimmt Windows keine Tasten von diesem Programm an.
+  Dann in den Eigenschaften der FlatOut2.exe unter Kompatibilität "Programm als
+  Administrator ausführen" ausschalten.
+- Andere Programme, die den Controller in Tasten übersetzen, vorher beenden, auch die
+  alte "FlatOut 2 Menu Controller Mod".
+- Bei Controllern, die nicht als Xbox-Controller erkannt werden, müssen Gas und Bremse
+  Knöpfe sein. Achsen und Sticks werden dafür nicht erkannt.
+- Fehler stehen in %APPDATA%\FlatOut 2 Controller\Fehler.log.
+
+Updates
+-------
+Etwa 15 Sekunden nach jedem Start sieht das Programm still auf GitHub nach, ob es eine
+neue Version gibt. Während des Spiels erscheint kein Hinweis, und installiert wird nie.
+- Nach dem Spiel fragt es einmal je Version, ob es aktualisieren soll.
+- "Automatisch aktualisieren" installiert nach dem Spiel ohne Rückfrage.
+- Von Hand geht es im Tray-Menü, im Info-Fenster und in den Einstellungen.
+Danach startet das Spiel nicht von selbst, und die Einstellungen bleiben erhalten.
+Updates sind signiert: Installiert wird nur, wenn die Signatur vom Herausgeber stammt und
+die Prüfsumme (SHA-256) passt. Bei einem Fehler bleibt die bisherige Version.
+Beides lässt sich in den Einstellungen unter Updates umstellen.
+
+Sprache
+-------
+Deutsch oder Englisch, automatisch nach Windows oder fest unter Allgemein.
+
+Gespeichert wird
+----------------
+%APPDATA%\FlatOut 2 Controller\Einstellungen.ini
+Ist die Datei nicht lesbar, fragt das Programm nach und überschreibt nichts von selbst.
+
+Selbst erstellen
+----------------
+Erstellen.bat doppelt anklicken. Am Ende gibt es zwei Möglichkeiten:
+  1  Nur Testbau (nach 10 Sekunden automatisch)
+  2  Release: Paket erstellen und signieren, danach Bilder und Prüfung in der Test-VM
+Jeder Bau zählt die Version hoch und sichert das Projekt unter Backup.
+
+Autor: Günther Schoder · www.westmc002.de
+Nicht mit den Herstellern von FlatOut 2 verbunden.

@@ -1,0 +1,192 @@
+# FlatOut 2 Controller - Release aus dem signierten Release-Paket
+# Das Paket entsteht auf dem PC des Herausgebers (Erstellen.bat: ZIP mit FlatOut 2 Controller.exe,
+# Anleitung.txt und Manual.txt, dazu ein mit dem privaten Schluessel signiertes Manifest) und liegt im Ordner
+# Release. Der Workflow baut nichts selbst: Er prueft, dass ZIP und Manifest zur Version
+# passen (Name, Version, SHA-256 - die Signatur prueft erst FlatOut 2 Controller, der Schluessel ist nicht
+# auf GitHub), und haengt beide an das Release.
+# Ausloeser: Aenderung dieser Datei auf main oder per Hand ueber "Run workflow"
+# (Eingabe der Versionsnummer). Ohne Eingabe gilt die Version aus dem neuesten
+# Commit "FlatOut 2 Controller <Version> - Aenderungen" (Punkte mit "- ", erst deutsch, nach der Zeile
+# "English:" englisch).
+# Versionsnummer ab 1.87 kurz (Haupt.Neben, z. B. 1.87): Tag, Titel, ZIP und Manifest ohne Datum;
+# das Datum steht nur noch in der Dateiversion der EXE. Aeltere Releases tragen die lange Nummer.
+# Gibt es das Release zur Version schon, wird nur der Text aufgefrischt.
+# Vorabversion: steht im Titel des Versions-Commits "Vorabversion", wird das Release als
+# Vorabversion (Pre-release) angelegt. Per Hand: Eingabe "vorab" = ja/nein, auto = wie im Commit.
+# Vorabversionen liefert /releases/latest nicht aus - die Update-Pruefung bietet sie nicht an.
+
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/release.yml]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version (z. B. 1.87; aeltere Releases mit Datum, z. B. 1.86.2026.1204)'
+        required: false
+      vorab:
+        description: 'Vorabversion (auto = wie im Commit-Titel)'
+        required: false
+        default: 'auto'
+        type: choice
+        options: [auto, ja, nein]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Version lesen
+        id: ver
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          $ver = '${{ github.event.inputs.version }}'
+          if(-not $ver) {
+            # ab 1.87 kurze Versionsnummer (Haupt.Neben), aeltere Versionen mit Datum (Haupt.Neben.Jahr.MonatTag)
+            $muster = '^FlatOut 2 Controller (\d+\.\d+(?:\.\d+\.\d+)?)(?=[ :]|$)'
+            $subj = git log --format=%s | Where-Object { $_ -match $muster } | Select-Object -First 1
+            if($subj -match $muster) { $ver = $Matches[1] }
+          }
+          if($ver -notmatch '^\d+\.\d+(\.\d+\.\d+)?$') { throw "keine gueltige Version gefunden: $ver" }
+          "ver=$ver" >> $env:GITHUB_OUTPUT
+          # Vorabversion? Eingabe ja/nein hat Vorrang, sonst Titel des Versions-Commits
+          $vorab = '${{ github.event.inputs.vorab }}'
+          if(-not $vorab) { $vorab = 'auto' }
+          $pre = 0
+          if($vorab -eq 'ja') { $pre = 1 }
+          elseif($vorab -eq 'auto') {
+            # genau diese Version im Titel (1.87 darf nicht auf 1.870 oder 1.87.2026.1206 passen)
+            $genau = '^FlatOut 2 Controller ' + [regex]::Escape($ver) + '(?=[ :]|$)'
+            $subj = git log --format=%s | Where-Object { $_ -match $genau } | Select-Object -First 1
+            if($subj -match 'Vorabversion') { $pre = 1 }
+          }
+          "pre=$pre" >> $env:GITHUB_OUTPUT
+          "vorab=$vorab" >> $env:GITHUB_OUTPUT
+          Write-Host "Version $ver, Vorabversion: $pre"
+          gh release view "v$ver" *> $null
+          if($LASTEXITCODE -eq 0) { "exists=1" >> $env:GITHUB_OUTPUT; Write-Host "Release v$ver existiert bereits - nur Text auffrischen" }
+          else { "exists=0" >> $env:GITHUB_OUTPUT }
+          exit 0
+
+      - name: Release-Text erstellen
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          $ver = '${{ steps.ver.outputs.ver }}'
+          # ab 1.103: gezielt der Aenderungen-Commit "FlatOut 2 Controller <Version> - Aenderungen" (Gedankenstrich oder Bindestrich);
+          # aeltere Versionen ohne solchen Commit nehmen wie bisher den neuesten Commit, dessen Titel genau diese
+          # Versionsnummer nennt
+          $titel = '^[0-9a-f]+ FlatOut 2 Controller ' + [regex]::Escape($ver) + ' [\u2013-] \u00c4nderungen\s*$'
+          $genau = '^[0-9a-f]+ FlatOut 2 Controller ' + [regex]::Escape($ver) + '(?=[ :]|$)'
+          $sha = $null
+          $log = @(git log --format='%H %s')
+          $treffer = $log | Where-Object { $_ -match $titel } | Select-Object -First 1
+          if(-not $treffer) { $treffer = $log | Where-Object { $_ -match $genau } | Select-Object -First 1 }
+          if($treffer) { $sha = $treffer.Split(' ')[0] }
+          # Text des Versions-Commits: Zeilen mit "- " auf Deutsch, danach eine Zeile "English:" und dieselben
+          # Punkte auf Englisch. Ohne "English:" gelten alle Punkte als deutsch (Versionen vor der Umstellung).
+          $punkte = @(); $points = @()
+          if($sha) {
+            $englisch = $false
+            foreach($z in @(git log -1 --format=%B $sha)) {
+              if($z -match '^\s*English:\s*$') { $englisch = $true; continue }
+              if($z -match '^\s*- ') { if($englisch) { $points += $z.Trim() } else { $punkte += $z.Trim() } }
+            }
+          }
+          # Ohne Punkte abbrechen, sonst fehlen die Aenderungen im Release-Text (Vorlage Wake on LAN)
+          if(-not $sha) { throw "Kein Commit 'FlatOut 2 Controller $ver - Aenderungen' (mit Gedankenstrich und Umlaut) gefunden" }
+          if($punkte.Count -eq 0) { throw "Im Aenderungen-Commit zu $ver stehen keine deutschen Punkte (Zeilen mit '- ' vor 'English:')" }
+          # Versionen vor der Umstellung haben nur deutsche Punkte: beim Auffrischen erlaubt, bei neuen Releases nicht
+          if($points.Count -eq 0 -and '${{ steps.ver.outputs.exists }}' -eq '0') { throw "Im Aenderungen-Commit zu $ver stehen keine englischen Punkte (Zeilen mit '- ' nach 'English:')" }
+          $zeilen = New-Object System.Collections.Generic.List[string]
+          if('${{ steps.ver.outputs.pre }}' -eq '1') {
+            $zeilen.Add('> **Vorabversion** zum Testen. Die automatische Update-Prüfung bietet Vorabversionen nicht an.')
+            $zeilen.Add('>')
+            $zeilen.Add('> **Pre-release** for testing. The automatic update check does not offer pre-releases.')
+            $zeilen.Add('')
+          }
+          if($punkte.Count -gt 0) {
+            $zeilen.Add('## Änderungen'); $zeilen.Add('')
+            foreach($p in $punkte) { $zeilen.Add($p) }
+            $zeilen.Add('')
+          }
+          if($points.Count -gt 0) {
+            $zeilen.Add('## Changes'); $zeilen.Add('')
+            foreach($p in $points) { $zeilen.Add($p) }
+            $zeilen.Add('')
+          }
+          $zeilen.Add('## Installation')
+          $zeilen.Add('')
+          $zeilen.Add("- ZIP ``FlatOut-2-Controller-$ver.zip`` herunterladen und in einen eigenen Ordner mit Schreibrechten entpacken, z. B. ``C:\Tools\FlatOut 2 Controller`` – FlatOut 2 Controller speichert seine Einstellungen in ``%APPDATA%\FlatOut 2 Controller\Einstellungen.ini``.")
+          $zeilen.Add('- `FlatOut 2 Controller.exe` starten, `FlatOut2.exe` auswählen und „Speichern und spielen“ anklicken. Ab dann startet das Programm direkt das Spiel.')
+          $zeilen.Add('- Einstellungen wieder öffnen: beim Start Strg gedrückt halten oder bei laufendem Spiel auf das Symbol neben der Uhr klicken.')
+          $zeilen.Add('- Update: FlatOut 2 Controller sieht selbst auf GitHub nach neuen Versionen und fragt nach dem Spiel, ob es aktualisieren soll. Von Hand: Programm beenden und die vorhandene `FlatOut 2 Controller.exe` ersetzen.')
+          $zeilen.Add('- Voraussetzungen: Windows 10 oder 11 mit .NET Framework 4.x (in Windows enthalten).')
+          $zeilen.Add('- Signatur: `FlatOut-2-Controller-<Version>.manifest` ist die signierte Prüfsumme des ZIP. FlatOut 2 Controller installiert Updates nur, wenn diese Signatur gültig ist.')
+          $zeilen.Add('- Ausführliche Beschreibung in `Anleitung.txt` im ZIP.')
+          $zeilen.Add('')
+          $zeilen.Add("- Download ``FlatOut-2-Controller-$ver.zip`` and extract it into a folder of its own with write access, e.g. ``C:\Tools\FlatOut 2 Controller`` – FlatOut 2 Controller stores its settings in ``%APPDATA%\FlatOut 2 Controller\Einstellungen.ini``.")
+          $zeilen.Add('- Start `FlatOut 2 Controller.exe`, choose `FlatOut2.exe` and click “Save and play”. From then on, the program starts the game directly.')
+          $zeilen.Add('- To open the settings again: hold Ctrl while starting, or click the icon next to the clock while the game is running.')
+          $zeilen.Add('- Update: FlatOut 2 Controller checks GitHub for new versions itself and asks after the game whether to update. By hand: exit the program and replace the existing `FlatOut 2 Controller.exe`.')
+          $zeilen.Add('- Requirements: Windows 10 or 11 with .NET Framework 4.x (included in Windows).')
+          $zeilen.Add('- Signature: `FlatOut-2-Controller-<version>.manifest` is the signed checksum of the ZIP. FlatOut 2 Controller only installs updates with a valid signature.')
+          $zeilen.Add('- Full description in `Manual.txt` in the ZIP.')
+          [IO.File]::WriteAllText("$PWD\notes.md", ($zeilen -join "`n"), (New-Object System.Text.UTF8Encoding($false)))
+          Get-Content notes.md -Encoding utf8
+
+      - name: Release-Paket pruefen
+        if: steps.ver.outputs.exists == '0'
+        shell: pwsh
+        run: |
+          $ver = '${{ steps.ver.outputs.ver }}'
+          $zip = "Release\FlatOut-2-Controller-$ver.zip"
+          $man = "Release\FlatOut-2-Controller-$ver.manifest"
+          if(-not (Test-Path -LiteralPath $zip)) { throw "Im Ordner Release fehlt $zip" }
+          if(-not (Test-Path -LiteralPath $man)) { throw "Im Ordner Release fehlt $man" }
+          $bytes = [IO.File]::ReadAllBytes($man)
+          if([Array]::IndexOf($bytes, [byte]13) -ge 0) { throw 'Das Manifest enthaelt CR (Zeilenende muss LF sein, sonst passt die Signatur nicht)' }
+          $werte = @{}
+          foreach($z in ([Text.Encoding]::UTF8.GetString($bytes) -split "`n")) { if($z -match '^([A-Za-z0-9]+)=(.*)$') { $werte[$Matches[1]] = $Matches[2] } }
+          if($werte['Programm'] -cne 'FlatOut 2 Controller') { throw "Manifest: Programm ist '$($werte['Programm'])'" }
+          if($werte['Version'] -cne $ver) { throw "Manifest: Version ist '$($werte['Version'])', erwartet $ver" }
+          if($werte['Datei'] -cne "FlatOut-2-Controller-$ver.zip") { throw "Manifest: Datei ist '$($werte['Datei'])'" }
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if($werte['SHA256'] -cne $hash) { throw "Manifest: SHA256 passt nicht zum ZIP ($hash)" }
+          if(-not $werte['Signatur']) { throw 'Manifest: Signatur fehlt' }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $z = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $zip).Path)
+          try { $namen = @($z.Entries | ForEach-Object { $_.FullName }) } finally { $z.Dispose() }
+          if($namen -notcontains 'FlatOut 2 Controller.exe') { throw 'Im ZIP fehlt FlatOut 2 Controller.exe' }
+          Write-Host "Release-Paket in Ordnung: $($namen -join ', ') - SHA256 $hash, Schluessel $($werte['Schluessel'])"
+
+      - name: Release anlegen
+        if: steps.ver.outputs.exists == '0'
+        shell: pwsh
+        run: |
+          $ver = '${{ steps.ver.outputs.ver }}'
+          $ghArgs = @("v$ver", "Release\FlatOut-2-Controller-$ver.zip", "Release\FlatOut-2-Controller-$ver.manifest", '--title', "FlatOut 2 Controller $ver", '--notes-file', 'notes.md', '--target', $env:GITHUB_SHA)
+          if('${{ steps.ver.outputs.pre }}' -eq '1') { $ghArgs += '--prerelease' }
+          gh release create @ghArgs
+
+      - name: Release-Text auffrischen
+        if: steps.ver.outputs.exists == '1'
+        shell: pwsh
+        run: |
+          $ver = '${{ steps.ver.outputs.ver }}'
+          $ghArgs = @("v$ver", '--notes-file', 'notes.md')
+          # Vorabversion nur umstellen, wenn ausdrücklich gewählt (ja/nein)
+          if('${{ steps.ver.outputs.vorab }}' -eq 'ja') { $ghArgs += '--prerelease=true' }
+          if('${{ steps.ver.outputs.vorab }}' -eq 'nein') { $ghArgs += '--prerelease=false'; $ghArgs += '--latest' }
+          gh release edit @ghArgs
