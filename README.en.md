@@ -25,7 +25,7 @@ The menus of FlatOut 2 cannot be used with a controller. This program starts the
 - **Only Pause while driving:** as soon as you press throttle or brake, no other button triggers Enter or Esc by accident; driving works as set up in the game
 - **Keys only for the game:** they are sent only while FlatOut 2 is in the foreground; the game files stay unchanged
 - **Changed game file:** if the selected file has changed, the program asks before starting it
-- **Updates:** checks GitHub after the start and updates only after the game, with one click or automatically if you like (valid signature required)
+- **Updates:** checks GitHub after the start and never updates during the game, with one click or automatically if you like (valid signature required)
 - **German and English**, light/dark and the Windows accent color
 - **No installation:** extract and start – the settings are stored in `%APPDATA%\FlatOut 2 Controller\Einstellungen.ini`
 

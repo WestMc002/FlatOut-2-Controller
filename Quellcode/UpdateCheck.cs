@@ -73,6 +73,10 @@ namespace FlatOut2Controller
 
         /// <summary>Wird ausgelöst, wenn sich <see cref="Available"/> geändert hat (im UI-Thread).</summary>
         public static event EventHandler AvailableChanged;
+        /// <summary>Die Abfrage nach Administratorrechten für ein Update wurde abgelehnt.
+        /// Übergibt die Version dieses Auftrags (Available kann sich inzwischen geändert haben). Kommt aus dem Thread der
+        /// Installation, vor der Fehlermeldung.</summary>
+        public static Action<string> AdminAbgelehnt;
 
         /// <summary>Das Update-Skript läuft – FlatOut 2 Controller muss sich jetzt beenden.</summary>
         public static event EventHandler ExitRequested;
@@ -1443,7 +1447,7 @@ namespace FlatOut2Controller
             }
             // Programmordner ohne Schreibrechte (z. B. unter Programme): Skript mit Administratorrechten starten.
             // Zuerst den Neustarthelfer (normale Rechte) – scheitert sein Start, wird nichts Erhöhtes gestartet.
-            StartGeprueft(delegate { StartElevated(start, pid, attempt, exe, work, attemptId, "Update", logFile, tray); });
+            StartGeprueft(delegate { StartElevated(start, pid, attempt, exe, work, attemptId, "Update", logFile, tray, release.Version); });
         }
 
         /// <summary>
@@ -1453,8 +1457,9 @@ namespace FlatOut2Controller
         /// für genau diesen Versuch schreiben. Das erhöhte Skript ändert erst nach dem Programmende und nur mit Freigabe
         /// etwas; scheitert ein Schritt, fehlt die Freigabe und es bricht ohne Änderung ab.
         /// </summary>
+        /// <param name="version">Version des Updates für AdminAbgelehnt; null bei einer Wiederherstellung.</param>
         private static void StartElevated(ProcessStartInfo start, int pid, string attempt, string exe, string work, string attemptId,
-                                          string what, string helperLog, bool tray)
+                                          string what, string helperLog, bool tray, string version)
         {
             string startFile = StartFileFor(attemptId), readyFile = ReadyFileFor(attemptId);
             string releaseFile = ReleaseFileFor(attemptId), ackFile = AckFileFor(attemptId);
@@ -1480,6 +1485,7 @@ namespace FlatOut2Controller
             catch (System.ComponentModel.Win32Exception ex)
             {
                 WriteStartFile(startFile, "ABBRUCH");
+                if (ex.NativeErrorCode == 1223 && version != null && AdminAbgelehnt != null) AdminAbgelehnt(version);
                 if (ex.NativeErrorCode == 1223) throw new Exception(restore ? L.T("Wiederherstellung abgebrochen (Administratorrechte nicht erteilt).") : L.T("Update abgebrochen (Administratorrechte nicht erteilt)."));
                 throw;
             }
@@ -1953,7 +1959,7 @@ namespace FlatOut2Controller
                 return;
             }
             // Neustart mit normalen Rechten über den Neustarthelfer (liest das Ergebnis aus dem geschützten Ordner)
-            StartGeprueft(delegate { StartElevated(start, pid, "", exe, dir, attemptId, "Wiederherstellung", LogFor(attemptId), tray); });
+            StartGeprueft(delegate { StartElevated(start, pid, "", exe, dir, attemptId, "Wiederherstellung", LogFor(attemptId), tray, null); });
         }
 
         /// <summary>
@@ -2128,13 +2134,12 @@ namespace FlatOut2Controller
         /// Automatisch aktualisieren: ohne Rückfrage herunterladen und installieren (nur mit ZIP, nicht im Projektordner).
         /// Fehler ohne Meldung: Die Hinweise bleiben, die Kurzmeldung steht mit „Details“ im Info-Fenster.
         /// </summary>
-        public static void InstallSilently(Control invoker, bool tray) { InstallSilently(invoker, tray, null); }
-
         /// <param name="failed">Fehler melden (nach „--aktualisieren“ hat der Benutzer das Update ausdrücklich gewollt).</param>
-        public static void InstallSilently(Control invoker, bool tray, Action<string> failed)
+        /// <returns>false = nicht begonnen (z. B. läuft schon ein Update), dann wird auch failed nicht aufgerufen.</returns>
+        public static bool InstallSilently(Control invoker, bool tray, Action<string> failed)
         {
             ReleaseInfo release = Available;
-            if (release == null || !CanInstall() || Busy) return;
+            if (release == null || !CanInstall() || Busy) return false;
             ThreadPool.QueueUserWorkItem(delegate
             {
                 Exception error = null;
@@ -2155,6 +2160,7 @@ namespace FlatOut2Controller
                 }
                 catch { }
             });
+            return true;
         }
 
         public static void OpenPage()

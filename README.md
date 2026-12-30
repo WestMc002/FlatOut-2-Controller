@@ -25,7 +25,7 @@ FlatOut 2 lässt sich in den Menüs nicht mit dem Controller bedienen. Dieses Pr
 - **Beim Fahren nur Pause:** Sobald du Gas oder Bremse drückst, löst kein anderer Knopf mehr versehentlich Enter oder Esc aus; gefahren wird wie im Spiel eingestellt
 - **Tasten nur ans Spiel:** gesendet wird nur, wenn FlatOut 2 im Vordergrund ist; die Spieldateien bleiben unverändert
 - **Geänderte Spieldatei:** Hat sich die gewählte Datei geändert, fragt das Programm vor dem Start nach
-- **Updates:** sieht nach dem Start auf GitHub nach einer neuen Version und aktualisiert sich erst nach dem Spiel, auf Klick oder auf Wunsch automatisch (nur mit gültiger Signatur)
+- **Updates:** sieht nach dem Start auf GitHub nach einer neuen Version und aktualisiert sich nie während des Spiels, auf Klick oder auf Wunsch automatisch (nur mit gültiger Signatur)
 - **Deutsch und Englisch**, Hell/Dunkel und Windows-Akzentfarbe
 - **Ohne Installation:** entpacken und starten – die Einstellungen liegen in `%APPDATA%\FlatOut 2 Controller\Einstellungen.ini`
 

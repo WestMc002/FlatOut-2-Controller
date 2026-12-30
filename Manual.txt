@@ -76,7 +76,9 @@ Updates
 About 15 seconds after each start, the program quietly checks GitHub for a new version.
 Nothing is shown or installed while you are playing.
 - After the game it asks once per version whether to update.
-- "Update automatically" installs after the game without asking.
+- "Update automatically" installs without asking: after the game, or right away if only the
+  settings are open and nothing is unsaved. They open again afterwards.
+  If you decline the prompt for administrator rights, this version is only installed by hand.
 - You can also update from the tray menu, the About window and the settings.
 The game does not start by itself afterwards, and your settings are kept.
 Updates are signed: they are only installed if the signature comes from the publisher and

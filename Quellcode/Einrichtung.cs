@@ -35,6 +35,8 @@ namespace FlatOut2Controller
         private readonly UpdateBar leiste;
         private readonly SignatureFooter footer;
         private bool leisteAn;
+        /// <summary>„Später“ oder „Jetzt aktualisieren“ gewählt: In diesem Fenster nicht mehr von selbst aktualisieren.</summary>
+        private bool zurueckgestellt;
         private readonly ModernButton sprache, abbrechen, nurSpeichern, speichern;
         private readonly Label verbunden;
         private readonly KnopfFeld[] felder = new KnopfFeld[Einstellungen.AnzahlAktionen];
@@ -52,6 +54,8 @@ namespace FlatOut2Controller
         /// <summary>„Speichern und spielen“ wurde gewählt.</summary>
         public bool Spielen { get; private set; }
         public event EventHandler SpracheGeaendert;
+        /// <summary>Gespeichert, das Fenster bleibt offen (danach sofort automatisch aktualisieren, falls eingeschaltet).</summary>
+        public event EventHandler NachSpeichern;
         /// <summary>Fragt vor einem Update, ob das Spiel läuft, und informiert den Benutzer.</summary>
         public Func<bool> UpdateErlaubt;
 
@@ -104,7 +108,7 @@ namespace FlatOut2Controller
             karte = Karte(L.T("Updates"), links, oben + 280, 170);
             Titel(karte, 48, L.T("Automatisch prüfen"), L.T("Kurz nach jedem Start auf GitHub nachsehen"));
             Schalter(karte, pruefen, 48, neu.UpdateCheck);
-            Titel(karte, 48 + Zeile, L.T("Automatisch aktualisieren"), L.T("Nach dem Spiel ohne Rückfrage installieren"));
+            Titel(karte, 48 + Zeile, L.T("Automatisch aktualisieren"), L.T("Ohne Rückfrage, nie während des Spiels"));
             Schalter(karte, installieren, 48 + Zeile, neu.AutoInstall);
             installieren.Enabled = pruefen.Checked;
             pruefen.CheckedChanged += delegate { installieren.Enabled = pruefen.Checked; };
@@ -141,16 +145,12 @@ namespace FlatOut2Controller
             leiste.Visible = false;
             leiste.Install.Click += delegate
             {
+                zurueckgestellt = true;
                 if (UpdateErlaubt != null && !UpdateErlaubt() || !DarfVerwerfen()) return;
-                Updater.InstallInteractive(this, this, delegate (bool laedt)
-                {
-                    leiste.Install.Enabled = leiste.Page.Enabled = leiste.Later.Enabled = !laedt;
-                    if (laedt) { leiste.NewVersion = null; leiste.Text = L.F("Lade Version {0} …", AppInfo.ShortVersion(Updater.Available.Version)); }
-                    else LeisteZeigen(true);
-                });
+                Updater.InstallInteractive(this, this, UpdateLaedt);
             };
             leiste.Page.Click += delegate { Updater.OpenPage(); };
-            leiste.Later.Click += delegate { LeisteZeigen(false); };
+            leiste.Later.Click += delegate { zurueckgestellt = true; LeisteZeigen(false); };
             Controls.Add(leiste);
 
             // ---------- Statuszeile und Knöpfe (Höhe setzt Anordnen) ----------
@@ -223,6 +223,20 @@ namespace FlatOut2Controller
             MinimumSize = MaximumSize = Size;
         }
 
+        /// <summary>Automatisch aktualisieren stört nicht: nichts Ungespeichertes, keine Eingabe offen, nicht auf später verschoben.</summary>
+        public bool Untaetig { get { return !zurueckgestellt && warteAuf < 0 && (sprachMenue == null || !sprachMenue.Visible) && !Geaendert; } }
+
+        /// <summary>Während ein Update lädt, nichts ändern lassen: Es ginge beim Beenden verloren.</summary>
+        public void UpdateLaedt(bool laedt)
+        {
+            if (IsDisposed) return;
+            LeisteZeigen(true);
+            leiste.Install.Enabled = leiste.Page.Enabled = leiste.Later.Enabled = !laedt;
+            flaeche.Enabled = abbrechen.Enabled = speichern.Enabled = !laedt;
+            if (nurSpeichern != null) nurSpeichern.Enabled = !laedt;
+            if (laedt) { leiste.NewVersion = null; leiste.Text = L.F("Lade Version {0} …", AppInfo.ShortVersion(Updater.Available.Version)); }
+        }
+
         private void UpdateGefunden(object s, EventArgs e) { if (!IsDisposed) LeisteZeigen(true); }
 
         private void LeisteZeigen(bool an)
@@ -239,6 +253,7 @@ namespace FlatOut2Controller
             leisteAn = an;
             leiste.Visible = an;
             Anordnen(IsHandleCreated ? Screen.FromControl(this) : Screen.FromPoint(Cursor.Position));
+            Invalidate(true); // Windows verschiebt die Karten als Bild, sonst bleiben oben alte Zeilen stehen
         }
 
         /// <summary>Zeile mit belegtem Knopf und „Ändern“.</summary>
@@ -492,6 +507,7 @@ namespace FlatOut2Controller
             // ändert das Programm nebenbei, zählt nicht als Änderung auf dieser Seite
             neu.LastUpdateCheck = original.LastUpdateCheck;
             neu.UpdateGefragt = original.UpdateGefragt;
+            neu.UpdateAbgelehnt = original.UpdateAbgelehnt;
         }
 
         private bool Geaendert { get { Auslesen(); return neu.AlsText() != original.AlsText(); } }
@@ -510,6 +526,7 @@ namespace FlatOut2Controller
             if (problem != null) { Melden(problem, StatusKind.Error); pfad.Focus(); return; }
             if (!Spieldatei.Vorhanden(neu.SpielPfad)) { Melden(L.T("Die Spieldatei wurde nicht gefunden."), StatusKind.Error); pfad.Focus(); return; }
             if (!neu.SpielPfad.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) { Melden(L.T("Die Spieldatei muss eine .exe sein."), StatusKind.Error); pfad.Focus(); return; }
+            if (neu.AutoInstall && !original.AutoInstall) neu.UpdateAbgelehnt = ""; // bewusst wieder eingeschaltet
             // Sonst bleibt der bisherige Prüfwert: Wurde die Datei inzwischen ausgetauscht, muss der Start danach fragen
             if (BestaetigtSpiel(original, neu.SpielPfad, ausgewaehlt))
             {
@@ -528,6 +545,7 @@ namespace FlatOut2Controller
             abbrechen.Text = L.T("Schließen");
             Melden(L.T("Gespeichert"), StatusKind.Success);
             if (andereSprache && SpracheGeaendert != null) SpracheGeaendert(this, EventArgs.Empty);
+            if (NachSpeichern != null) NachSpeichern(this, EventArgs.Empty);
         }
 
         public void Melden(string text, StatusKind art)

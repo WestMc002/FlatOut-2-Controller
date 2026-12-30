@@ -174,7 +174,7 @@ namespace FlatOut2Controller
                 { "Keine passende ZIP-Datei.", "No matching ZIP file." },
                 { "Kurz nach jedem Start auf GitHub nachsehen", "Check GitHub shortly after each start" },
                 { "Lade Version {0} …", "Downloading version {0} …" },
-                { "Nach dem Spiel ohne Rückfrage installieren", "Install after the game without asking" },
+                { "Ohne Rückfrage, nie während des Spiels", "Without asking, never during the game" },
                 { "Neue Version {0}", "New version {0}" },
                 { "Neue Version {0} verfügbar – installiert ist {1}.", "New version {0} is available. Installed version: {1}." },
                 { "Nicht erreichbar.", "Unavailable." },

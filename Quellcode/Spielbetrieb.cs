@@ -55,6 +55,10 @@ namespace FlatOut2Controller
         /// </summary>
         private int phase;
         private bool updateNachSpiel;
+        /// <summary>Automatisch aktualisieren bei offenem Einstellungsfenster: beschäftigt → alle 5 Minuten erneut.</summary>
+        private readonly System.Windows.Forms.Timer autoTakt = new System.Windows.Forms.Timer();
+        /// <summary>Ein Update ist gerade gescheitert: bis zum nächsten Start nicht von selbst wiederholen, sonst startet das Programm im Kreis neu.</summary>
+        private bool autoGesperrt;
 
         public Spielbetrieb(Einstellungen e, Startart art, bool tray)
         {
@@ -115,6 +119,13 @@ namespace FlatOut2Controller
                 if (amStart || Updater.Due(einstellungen)) Updater.CheckAsync(einstellungen, ui, false, null);
             };
             updateTakt.Start();
+            Updater.AvailableChanged += delegate { ui.BeginInvoke((MethodInvoker)AutoAktualisieren); };
+            Updater.AdminAbgelehnt = delegate (string version)
+            {
+                ui.BeginInvoke((MethodInvoker)delegate { einstellungen.UpdateAbgelehnt = version; einstellungen.Save(); });
+            };
+            autoTakt.Interval = 5 * 60 * 1000;
+            autoTakt.Tick += delegate { autoTakt.Stop(); AutoAktualisieren(); };
             // nach einem Update-Versuch am Spielende: beenden, sobald keine Meldung und kein Dialog mehr offen ist
             Application.EnterThreadModal += delegate { dialogOffen = true; };
             Application.LeaveThreadModal += delegate { dialogOffen = false; };
@@ -140,6 +151,7 @@ namespace FlatOut2Controller
             }
             fenster = new Einrichtung(einstellungen, !laeuft);
             fenster.UpdateErlaubt = UpdateErlaubt;
+            fenster.NachSpeichern += delegate { ui.BeginInvoke((MethodInvoker)AutoAktualisieren); };
             fenster.SpracheGeaendert += delegate { ui.BeginInvoke((MethodInvoker)FensterNeu); };
             fenster.FormClosed += delegate (object s, FormClosedEventArgs e)
             {
@@ -193,6 +205,36 @@ namespace FlatOut2Controller
             Updater.InstallInteractive(fenster, ui, null);
         }
 
+        /// <summary>
+        /// „Automatisch aktualisieren“ bei offenem Einstellungsfenster ohne Spiel. Während des Spiels nie, danach übernimmt
+        /// SpielZuEnde.
+        /// </summary>
+        private void AutoAktualisieren()
+        {
+            if (beendet || autoGesperrt || fenster == null || laeuft || phase != 0) return;
+            if (!einstellungen.UpdateCheck || !einstellungen.AutoInstall || Einstellungen.LadeFehler != null) return;
+            ReleaseInfo r = Updater.Available;
+            if (r == null || r.Version == einstellungen.UpdateAbgelehnt || Updater.Busy) return;
+            // mit Administratorrechten: mit normalen Rechten neu starten und dort installieren
+            bool neustart = Updater.OnlyElevationBlocks();
+            if (!neustart && !Updater.CanInstall()) return;
+            autoTakt.Stop();
+            if (dialogOffen || menue.Visible || !fenster.Untaetig || Spieldatei.SpielLaeuft(einstellungen.SpielPfad)) { autoTakt.Start(); return; }
+            if (neustart)
+            {
+                if (Updater.RestartUnelevated(false, r)) BeendenFuerUpdate(); else autoGesperrt = true;
+                return;
+            }
+            bool begonnen = Updater.InstallSilently(ui, false, delegate
+            {
+                if (beendet) return;
+                if (fenster != null) fenster.UpdateLaedt(false);
+                // Lief inzwischen das Spiel, ist es nur verschoben. Nach einem Fehler erst beim nächsten Start wieder (Richtlinien, 30.12.2026)
+                if (Spieldatei.SpielLaeuft(einstellungen.SpielPfad)) autoTakt.Start(); else autoGesperrt = true;
+            });
+            if (begonnen) fenster.UpdateLaedt(true); else autoTakt.Start();
+        }
+
         /// <summary>Vor jedem Update von Hand: Während Start und Spiel zurückstellen und den Benutzer informieren.</summary>
         private bool UpdateErlaubt()
         {
@@ -232,10 +274,10 @@ namespace FlatOut2Controller
             Interlocked.CompareExchange(ref phase, 0, 1);
             ReleaseInfo r = Updater.Available;
             if (r == null || Einstellungen.LadeFehler != null || Updater.Busy) { Beenden(); return; }
-            if (einstellungen.UpdateCheck && einstellungen.AutoInstall)
+            if (einstellungen.UpdateCheck && einstellungen.AutoInstall && !autoGesperrt && r.Version != einstellungen.UpdateAbgelehnt)
             {
                 if (Updater.OnlyElevationBlocks()) { Updater.RestartUnelevated(true, r); Beenden(); return; }
-                if (Updater.CanInstall()) { Updater.InstallSilently(ui, true, delegate { Beenden(); }); return; }
+                if (Updater.InstallSilently(ui, true, delegate { Beenden(); })) return;
             }
             if (r.Version == einstellungen.UpdateGefragt && !updateNachSpiel) { Beenden(); return; }
             einstellungen.UpdateGefragt = r.Version;
@@ -250,7 +292,7 @@ namespace FlatOut2Controller
         {
             string ergebnis = Updater.LastResult(Programm.UpdateAttempt);
             bool ok = ergebnis != null && ergebnis.StartsWith("OK ", StringComparison.Ordinal);
-            if (!ok) Log.Write("Update", ergebnis ?? "Kein Ergebnis des Updates gefunden.");
+            if (!ok) { autoGesperrt = true; Log.Write("Update", ergebnis ?? "Kein Ergebnis des Updates gefunden."); }
             string text = ok ? L.F("Version {0} ist installiert.", AppInfo.ShortVersion(ergebnis.Substring(3).Trim()))
                 : ergebnis != null && ergebnis.StartsWith("ZURUECK", StringComparison.Ordinal) ? L.T("Vorherige Version wiederhergestellt")
                 : L.T("Update nicht installiert – die bisherige Version läuft weiter. Einzelheiten stehen im Fehlerprotokoll.");
@@ -275,6 +317,7 @@ namespace FlatOut2Controller
             Action<string> ende = delegate (string grund)
             {
                 Programm.InstallNow = false;
+                autoGesperrt = true;
                 Log.Write("Update", "Updateauftrag beendet ohne Installation: " + grund);
                 MessageBox.Show(L.F("Update nicht installiert – FlatOut 2 Controller läuft in der bisherigen Version weiter.\n\n{0}", grund),
                     AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -290,7 +333,7 @@ namespace FlatOut2Controller
                     ende(L.T("Inzwischen gibt es ein anderes Update. Bitte die Aktualisierung noch einmal starten."));
                     return;
                 }
-                Updater.InstallSilently(ui, tray, ende);
+                if (!Updater.InstallSilently(ui, tray, ende)) ende(L.T("Das Update lässt sich gerade nicht installieren."));
             });
         }
 
@@ -454,6 +497,7 @@ namespace FlatOut2Controller
             beendet = true;
             if (starthelfer != null) starthelfer.Dispose(); // noch nicht begonnen: Dann startet auch nichts mehr
             updateTakt.Stop();
+            autoTakt.Stop();
             endeTakt.Stop();
             SperreLoesen();
             zeigenWarten.Unregister(null);

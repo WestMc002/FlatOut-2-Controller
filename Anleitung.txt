@@ -77,7 +77,10 @@ Updates
 Etwa 15 Sekunden nach jedem Start sieht das Programm still auf GitHub nach, ob es eine
 neue Version gibt. Während des Spiels erscheint kein Hinweis, und installiert wird nie.
 - Nach dem Spiel fragt es einmal je Version, ob es aktualisieren soll.
-- "Automatisch aktualisieren" installiert nach dem Spiel ohne Rückfrage.
+- "Automatisch aktualisieren" installiert ohne Rückfrage: nach dem Spiel oder gleich, wenn nur
+  die Einstellungen offen sind und nichts ungespeichert ist. Danach öffnen sie sich wieder.
+  Lehnst du dabei die Abfrage nach Administratorrechten ab, installiert das Programm diese
+  Version nur noch von Hand.
 - Von Hand geht es im Tray-Menü, im Info-Fenster und in den Einstellungen.
 Danach startet das Spiel nicht von selbst, und die Einstellungen bleiben erhalten.
 Updates sind signiert: Installiert wird nur, wenn die Signatur vom Herausgeber stammt und

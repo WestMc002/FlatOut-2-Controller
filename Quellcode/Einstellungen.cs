@@ -34,6 +34,8 @@ namespace FlatOut2Controller
         public string LastUpdateCheck = "";
         /// <summary>Version, nach der am Ende des Spiels schon einmal gefragt wurde.</summary>
         public string UpdateGefragt = "";
+        /// <summary>Version, für die der Benutzer die Administratorrechte abgelehnt hat: nicht mehr von selbst installieren, nur von Hand.</summary>
+        public string UpdateAbgelehnt = "";
         public bool StickAlsRichtung = true;
         public bool Fahrautomatik = true;
         /// <summary>Die Datei gab es schon (sonst öffnet sich beim Start die Einrichtung).</summary>
@@ -71,7 +73,7 @@ namespace FlatOut2Controller
             SpielPfad = e.SpielPfad; SpielPruefwert = e.SpielPruefwert; Sprache = e.Sprache;
             StickAlsRichtung = e.StickAlsRichtung; Fahrautomatik = e.Fahrautomatik;
             UpdateCheck = e.UpdateCheck; AutoInstall = e.AutoInstall;
-            LastUpdateCheck = e.LastUpdateCheck; UpdateGefragt = e.UpdateGefragt;
+            LastUpdateCheck = e.LastUpdateCheck; UpdateGefragt = e.UpdateGefragt; UpdateAbgelehnt = e.UpdateAbgelehnt;
             Vorhanden = e.Vorhanden;
             Xbox = (int[])e.Xbox.Clone(); Andere = (int[])e.Andere.Clone();
         }
@@ -155,6 +157,7 @@ namespace FlatOut2Controller
             if (name == "AutomatischAktualisieren") { AutoInstall = wert == "1"; return; }
             if (name == "LetzteUpdatePruefung") { LastUpdateCheck = wert; return; }
             if (name == "UpdateGefragt") { UpdateGefragt = wert; return; }
+            if (name == "UpdateAbgelehnt") { UpdateAbgelehnt = wert; return; }
             if (name == "StickAlsRichtung") { StickAlsRichtung = wert != "0"; return; }
             if (name == "Fahrautomatik") { Fahrautomatik = wert != "0"; return; }
 
@@ -181,6 +184,7 @@ namespace FlatOut2Controller
             z.Add("AutomatischAktualisieren=" + (AutoInstall ? "1" : "0"));
             z.Add("LetzteUpdatePruefung=" + LastUpdateCheck);
             z.Add("UpdateGefragt=" + UpdateGefragt);
+            z.Add("UpdateAbgelehnt=" + UpdateAbgelehnt);
             z.Add("StickAlsRichtung=" + (StickAlsRichtung ? "1" : "0"));
             z.Add("Fahrautomatik=" + (Fahrautomatik ? "1" : "0"));
             foreach (Aktion a in Enum.GetValues(typeof(Aktion))) z.Add("Xbox." + a + "=" + Xbox[(int)a]);
